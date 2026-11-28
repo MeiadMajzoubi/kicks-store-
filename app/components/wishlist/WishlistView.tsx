@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import type { Product } from "@/lib/products";
 import { addToCart } from "@/lib/cart";
+import { maxPairs } from "@/lib/checkout";
 import { useHasLoaded } from "@/lib/use-has-loaded";
 import { useWishlist } from "@/lib/wishlist";
 import ListingCard from "../listing/ListingCard";
@@ -71,6 +72,8 @@ export default function WishlistView({ products }: { products: Product[] }) {
 /** One outlined button; it opens the sizes, and picking one adds that pair to the bag. */
 function SelectSize({ product, variant }: { product: Product; variant: number }) {
   const [added, setAdded] = useState<number | null>(null);
+  // A size whose every pair in stock (up to 10) is already in the bag.
+  const [full, setFull] = useState<number | null>(null);
   const sizes = product.variants[variant].sizes;
 
   const button =
@@ -119,7 +122,8 @@ function SelectSize({ product, variant }: { product: Product; variant: number })
                   disabled={isSoldOut}
                   aria-label={isSoldOut ? `UK ${size}, sold out` : `Add UK ${size} to bag`}
                   onClick={() => {
-                    addToCart(product.id, variant, size);
+                    if (!addToCart(product.id, variant, size, maxPairs(stock))) return setFull(size);
+                    setFull(null);
                     setAdded(size);
                     window.setTimeout(() => setAdded(null), 2200);
                   }}
@@ -140,6 +144,11 @@ function SelectSize({ product, variant }: { product: Product; variant: number })
       <span aria-live="polite" className="sr-only">
         {added !== null ? `${product.name}, UK ${added}, added to bag` : ""}
       </span>
+      {full !== null && (
+        <p role="alert" className="mt-2 text-sm text-brand">
+          Every pair of UK {full} we have is already in your bag.
+        </p>
+      )}
     </>
   );
 }

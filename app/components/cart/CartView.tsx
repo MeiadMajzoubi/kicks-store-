@@ -5,9 +5,9 @@ import Link from "next/link";
 import { Minus, Plus, Trash2 } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { MAX_QUANTITY, changeSize, removeFromCart, restoreToCart, setQuantity, useCart, type CartItem } from "@/lib/cart";
+import { changeSize, removeFromCart, restoreToCart, setQuantity, useCart, type CartItem } from "@/lib/cart";
 import { categoryLabel, colourName, effectivePrice } from "@/lib/catalog";
-import { bagLines, bagTotals, type Line } from "@/lib/checkout";
+import { bagLines, bagTotals, maxPairs, type Line } from "@/lib/checkout";
 import { currency } from "@/lib/format";
 import { useHasLoaded } from "@/lib/use-has-loaded";
 import type { Product } from "@/lib/products";
@@ -26,19 +26,19 @@ export default function CartView({ products }: { products: Product[] }) {
   const { itemCount } = totals;
 
   // The line just taken out, kept for a few seconds so Undo can put it back where it was.
-  const [removed, setRemoved] = useState<{ item: CartItem; index: number; name: string } | null>(null);
+  const [removed, setRemoved] = useState<{ item: CartItem; index: number; name: string; limit: number } | null>(null);
   const dismissUndo = useCallback(() => setRemoved(null), []);
   const removeLine = (line: Line) => {
     const index = cart.findIndex((item) => item.key === line.key);
     if (index < 0) return;
-    setRemoved({ item: cart[index], index, name: line.product.name });
+    setRemoved({ item: cart[index], index, name: line.product.name, limit: maxPairs(stockOf(line, line.size)) });
     removeFromCart(line.key);
   };
   const undo = (
     <UndoToast
       message={removed ? `Removed ${removed.name} from your bag.` : null}
       onUndo={() => {
-        if (removed) restoreToCart(removed.item, removed.index);
+        if (removed) restoreToCart(removed.item, removed.index, removed.limit);
         setRemoved(null);
       }}
       onDismiss={dismissUndo}
@@ -101,8 +101,13 @@ export default function CartView({ products }: { products: Product[] }) {
   );
 }
 
+/** Pairs in stock for this line's shoe and colourway in a given size. */
+const stockOf = (line: Line, size: number) =>
+  line.product.variants[line.variant].sizes.find((candidate) => candidate.value === size)?.stock ?? 0;
+
 function CartLine({ line, onRemove }: { line: Line; onRemove: (line: Line) => void }) {
   const { product } = line;
+  const limit = maxPairs(stockOf(line, line.size));
   const variant = product.variants[line.variant];
   // Opens the page on the colour in the bag, not the first one.
   const href = `/products/${product.id}${line.variant ? `?colour=${line.variant}` : ""}`;
@@ -154,7 +159,7 @@ function CartLine({ line, onRemove }: { line: Line; onRemove: (line: Line) => vo
             value={line.size}
             items={sizeItems}
             onValueChange={(size) => {
-              if (typeof size === "number") changeSize(line.key, size);
+              if (typeof size === "number") changeSize(line.key, size, maxPairs(stockOf(line, size)));
             }}
           >
             <SelectTrigger
@@ -179,7 +184,7 @@ function CartLine({ line, onRemove }: { line: Line; onRemove: (line: Line) => vo
             <Button
               variant="ghost"
               size="icon-pill"
-              onClick={() => (line.quantity === 1 ? onRemove(line) : setQuantity(line.key, line.quantity - 1))}
+              onClick={() => (line.quantity === 1 ? onRemove(line) : setQuantity(line.key, line.quantity - 1, limit))}
               aria-label={line.quantity === 1 ? `Remove ${product.name} from bag` : "Decrease quantity"}
               className="hover:bg-surface hover:text-brand"
             >
@@ -191,8 +196,8 @@ function CartLine({ line, onRemove }: { line: Line; onRemove: (line: Line) => vo
             <Button
               variant="ghost"
               size="icon-pill"
-              onClick={() => setQuantity(line.key, line.quantity + 1)}
-              disabled={line.quantity >= MAX_QUANTITY}
+              onClick={() => setQuantity(line.key, line.quantity + 1, limit)}
+              disabled={line.quantity >= limit}
               aria-label="Increase quantity"
               className="hover:bg-surface hover:text-brand"
             >

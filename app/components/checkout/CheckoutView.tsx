@@ -1,25 +1,24 @@
 "use client";
 
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useState, useTransition, type FormEvent, type ReactNode } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Dialog } from "@base-ui/react/dialog";
 import { Lock, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { clearCart, useCart } from "@/lib/cart";
 import { colourName, effectivePrice } from "@/lib/catalog";
+import { placeOrder as sendOrder } from "@/app/checkout/actions";
+import { arrivalDate, bagLines, bagTotals, toCents, type Line } from "@/lib/checkout";
 import {
-  arrivalDate,
-  bagLines,
-  bagTotals,
+  CARD_CHECKS,
+  CONTACT_CHECKS,
+  EMPTY_FIELDS,
+  findErrors,
   formatCardNumber,
   formatExpiry,
-  isCardNumber,
-  isCvc,
-  isEmail,
-  isExpiry,
-  newOrderNumber,
-  type Line,
-} from "@/lib/checkout";
+  type Fields,
+} from "@/lib/checkout-form";
 import { currency } from "@/lib/format";
 import { useHasLoaded } from "@/lib/use-has-loaded";
 import type { Product } from "@/lib/products";
@@ -28,46 +27,6 @@ import OrderTotals from "../cart/OrderTotals";
 import ProductPhoto from "../ProductPhoto";
 
 // Same as the bag: the server can't see the browser's bag, so wait for the page to load.
-type Fields = {
-  email: string;
-  firstName: string;
-  lastName: string;
-  address: string;
-  city: string;
-  postcode: string;
-  cardNumber: string;
-  expiry: string;
-  cvc: string;
-  cardName: string;
-};
-
-const EMPTY_FIELDS: Fields = {
-  email: "",
-  firstName: "",
-  lastName: "",
-  address: "",
-  city: "",
-  postcode: "",
-  cardNumber: "",
-  expiry: "",
-  cvc: "",
-  cardName: "",
-};
-
-/** Each field's check, and the message that says how to fix it. */
-const CHECKS: { [K in keyof Fields]: [(value: string) => boolean, string] } = {
-  email: [isEmail, "Enter an email like name@example.com"],
-  firstName: [(v) => v.trim() !== "", "Enter your first name"],
-  lastName: [(v) => v.trim() !== "", "Enter your last name"],
-  address: [(v) => v.trim() !== "", "Enter your street address"],
-  city: [(v) => v.trim() !== "", "Enter your town or city"],
-  postcode: [(v) => v.trim() !== "", "Enter your postcode"],
-  cardNumber: [isCardNumber, "Enter a valid card number, for example 4242 4242 4242 4242"],
-  expiry: [isExpiry, "Enter a future date as MM/YY"],
-  cvc: [isCvc, "Enter the 3 or 4 digits on the back of the card"],
-  cardName: [(v) => v.trim() !== "", "Enter the name on the card"],
-};
-
 type Order = { number: string; email: string; lines: Line[]; total: number; arrives: string };
 
 // products: every shoe, loaded from Postgres by the page (a server page) and passed down.
@@ -77,6 +36,11 @@ export default function CheckoutView({ products }: { products: Product[] }) {
   const [fields, setFields] = useState(EMPTY_FIELDS);
   const [errors, setErrors] = useState<Partial<Record<keyof Fields, string>>>({});
   const [order, setOrder] = useState<Order | null>(null);
+  // One id per checkout visit: if Pay is pressed twice, the server returns the same order.
+  const [checkoutId] = useState(() => crypto.randomUUID());
+  const [problem, setProblem] = useState<ReactNode>(null);
+  const [isPending, startTransition] = useTransition();
+  const router = useRouter();
 
   const lines = bagLines(products, cart);
   const totals = bagTotals(lines);
@@ -104,11 +68,7 @@ export default function CheckoutView({ products }: { products: Product[] }) {
 
   const placeOrder = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const found: Partial<Record<keyof Fields, string>> = {};
-    for (const name of Object.keys(CHECKS) as (keyof Fields)[]) {
-      const [isValid, message] = CHECKS[name];
-      if (!isValid(fields[name])) found[name] = message;
-    }
+    const found: Partial<Record<keyof Fields, string>> = findErrors({ ...CONTACT_CHECKS, ...CARD_CHECKS }, fields);
     setErrors(found);
 
     const firstInvalid = Object.keys(found)[0];
@@ -117,15 +77,47 @@ export default function CheckoutView({ products }: { products: Product[] }) {
       return;
     }
 
-    setOrder({
-      number: newOrderNumber(),
-      email: fields.email.trim(),
-      lines,
-      total: totals.total,
-      arrives: arrivalDate(),
+    setProblem(null);
+    const { email, firstName, lastName, address, city, postcode } = fields;
+    startTransition(async () => {
+      // Card details stay in the browser: no payment is taken, so the server never needs them.
+      const result = await sendOrder({
+        checkoutId,
+        expectedTotal: toCents(totals.total),
+        contact: { email, firstName, lastName, address, city, postcode },
+        items: lines.map(({ productId, variant, size, quantity }) => ({ productId, variant, size, quantity })),
+      }).catch(() => ({ ok: false as const, reason: "failed" as const }));
+
+      if (result.ok) {
+        setOrder({ number: result.number, email: email.trim(), lines, total: totals.total, arrives: arrivalDate() });
+        clearCart();
+        window.scrollTo({ top: 0 });
+      } else if (result.reason === "invalid" && Object.keys(result.fieldErrors).length) {
+        setErrors(result.fieldErrors);
+        document.getElementById(Object.keys(result.fieldErrors)[0])?.focus();
+      } else if (result.reason === "sold-out") {
+        const names = result.items.map((item) => {
+          const line = lines.find((candidate) => candidate.productId === item.productId && candidate.variant === item.variant && candidate.size === item.size);
+          return line ? `${line.product.name} in UK ${item.size}` : "A shoe in your bag";
+        });
+        setProblem(
+          <>
+            {new Intl.ListFormat("en").format(names)} just sold out. Remove {names.length === 1 ? "it" : "them"} from your bag, then
+            pay again.{" "}
+            <Link href="/cart" className="text-link">
+              Edit bag
+            </Link>
+          </>,
+        );
+        router.refresh();
+      } else if (result.reason === "price-changed") {
+        setProblem(`A price in your bag just changed, so your total is now ${currency.format(result.total / 100)}. Check it, then pay again.`);
+        // Reloads this page's prices, so the bag and the Pay button show the new total.
+        router.refresh();
+      } else {
+        setProblem("Your order wasn’t placed. Check your connection and try again.");
+      }
     });
-    clearCart();
-    window.scrollTo({ top: 0 });
   };
 
   const field = (name: keyof Fields, label: string, props: FieldProps = {}) => (
@@ -199,9 +191,14 @@ export default function CheckoutView({ products }: { products: Product[] }) {
         </Section>
 
         <div className="mt-12 max-w-[560px] border-t border-border pt-8">
-          <Button type="submit" variant="solid" size="pill-lg" className="w-full">
+          {problem && (
+            <p role="alert" className="mb-4 text-sm text-destructive">
+              {problem}
+            </p>
+          )}
+          <Button type="submit" variant="solid" size="pill-lg" className="w-full" disabled={isPending}>
             <Lock aria-hidden="true" strokeWidth={2} className="size-4" />
-            Pay {currency.format(totals.total)}
+            {isPending ? "Placing order…" : `Pay ${currency.format(totals.total)}`}
           </Button>
         </div>
       </form>

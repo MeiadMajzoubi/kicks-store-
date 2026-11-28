@@ -17,7 +17,6 @@ export type CartItem = {
   quantity: number;
 };
 
-export const MAX_QUANTITY = 10;
 
 const STORAGE_KEY = "red-kicks:bag";
 const EMPTY: CartItem[] = [];
@@ -89,22 +88,30 @@ export function useCartCount() {
   return useCart().reduce((total, item) => total + item.quantity, 0);
 }
 
-export function addToCart(productId: string, variant: number, size: number) {
+/*
+ * `limit` is the most pairs allowed for that size: maxPairs(stock) from lib/checkout.
+ * The bag lives in the browser and can't see stock, so the caller passes it in.
+ */
+
+/** Adds one pair. Returns false when the bag already holds the limit for that size. */
+export function addToCart(productId: string, variant: number, size: number, limit: number) {
   load();
   const key = lineKey(productId, variant, size);
   const existing = items.find((item) => item.key === key);
+  if ((existing?.quantity ?? 0) >= limit) return false;
   save(
     existing
       ? items.map((item) =>
-          item.key === key ? { ...item, quantity: Math.min(item.quantity + 1, MAX_QUANTITY) } : item,
+          item.key === key ? { ...item, quantity: item.quantity + 1 } : item,
         )
       : [...items, { key, productId, variant, size, quantity: 1 }],
   );
+  return true;
 }
 
-export function setQuantity(key: string, quantity: number) {
+export function setQuantity(key: string, quantity: number, limit: number) {
   if (quantity < 1) return removeFromCart(key);
-  save(items.map((item) => (item.key === key ? { ...item, quantity: Math.min(quantity, MAX_QUANTITY) } : item)));
+  save(items.map((item) => (item.key === key ? { ...item, quantity: Math.min(quantity, limit) } : item)));
 }
 
 export function removeFromCart(key: string) {
@@ -112,12 +119,12 @@ export function removeFromCart(key: string) {
 }
 
 /** Put a removed line back where it was (the Undo button). If the same shoe was added again meanwhile, they merge. */
-export function restoreToCart(item: CartItem, index: number) {
+export function restoreToCart(item: CartItem, index: number, limit: number) {
   load();
   if (items.some((line) => line.key === item.key)) {
     save(
       items.map((line) =>
-        line.key === item.key ? { ...line, quantity: Math.min(line.quantity + item.quantity, MAX_QUANTITY) } : line,
+        line.key === item.key ? { ...line, quantity: Math.min(line.quantity + item.quantity, limit) } : line,
       ),
     );
     return;
@@ -132,8 +139,8 @@ export function clearCart() {
   save(EMPTY);
 }
 
-/** Switch a line to another size; if that size is already in the bag, the two lines merge. */
-export function changeSize(key: string, size: number) {
+/** Switch a line to another size; if that size is already in the bag, the two lines merge. `limit` is for the new size. */
+export function changeSize(key: string, size: number, limit: number) {
   const line = items.find((item) => item.key === key);
   if (!line || line.size === size) return;
   const newKey = lineKey(line.productId, line.variant, size);
@@ -144,9 +151,9 @@ export function changeSize(key: string, size: number) {
           .filter((item) => item.key !== key)
           .map((item) =>
             item.key === newKey
-              ? { ...item, quantity: Math.min(item.quantity + line.quantity, MAX_QUANTITY) }
+              ? { ...item, quantity: Math.min(item.quantity + line.quantity, limit) }
               : item,
           )
-      : items.map((item) => (item.key === key ? { ...item, key: newKey, size } : item)),
+      : items.map((item) => (item.key === key ? { ...item, key: newKey, size, quantity: Math.min(item.quantity, limit) } : item)),
   );
 }

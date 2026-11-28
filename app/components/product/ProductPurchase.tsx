@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Check, ChevronDown, Heart } from "lucide-react";
 import type { Product } from "@/lib/products";
 import { addToCart, useCartCount } from "@/lib/cart";
+import { MAX_QUANTITY, maxPairs } from "@/lib/checkout";
 import { toggleWishlist, useIsSaved } from "@/lib/wishlist";
 
 type ProductPurchaseProps = {
@@ -18,6 +19,7 @@ export default function ProductPurchase({ productId, variant, sizes }: ProductPu
   const [selected, setSelected] = useState<number | null>(null);
   const [error, setError] = useState(false);
   const [added, setAdded] = useState(false);
+  const [atLimit, setAtLimit] = useState<string | null>(null);
   const favourite = useIsSaved(productId);
   const sizeGroupRef = useRef<HTMLDivElement>(null);
   const bagCount = useCartCount();
@@ -30,7 +32,16 @@ export default function ProductPurchase({ productId, variant, sizes }: ProductPu
       sizeGroupRef.current?.querySelector<HTMLButtonElement>("button:not(:disabled)")?.focus();
       return;
     }
-    addToCart(productId, variant, selected);
+    const stock = sizes.find((size) => size.value === selected)?.stock ?? 0;
+    if (!addToCart(productId, variant, selected, maxPairs(stock))) {
+      setAtLimit(
+        stock < MAX_QUANTITY
+          ? `Only ${stock} left in UK ${selected}, and ${stock === 1 ? "it’s" : "they’re all"} in your bag.`
+          : `You can buy up to ${MAX_QUANTITY} pairs of one size.`,
+      );
+      return;
+    }
+    setAtLimit(null);
     setAdded(true);
     window.setTimeout(() => setAdded(false), 2000);
   };
@@ -67,6 +78,7 @@ export default function ProductPurchase({ productId, variant, sizes }: ProductPu
                 onClick={() => {
                   setSelected(size);
                   setError(false);
+                  setAtLimit(null);
                 }}
                 className={`flex min-h-12 items-center justify-center rounded-md border text-[15px] tabular-nums transition-colors duration-150 ${
                   soldOut
@@ -90,6 +102,12 @@ export default function ProductPurchase({ productId, variant, sizes }: ProductPu
       {error && (
         <p id="size-error" role="alert" className="mt-3 text-sm font-medium text-brand">
           Select a size to add this shoe to your bag.
+        </p>
+      )}
+
+      {atLimit && (
+        <p role="alert" className="mt-3 text-sm font-medium text-brand">
+          {atLimit}
         </p>
       )}
 

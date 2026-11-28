@@ -2,7 +2,7 @@
 
 A sneaker store for men and women, built with Next.js, PostgreSQL and Prisma. A CRM for managing products and orders is planned next.
 
-> 🚧 **Work in progress.** The store works end to end on a real database. Accounts, saved orders and the CRM are still being built.
+> 🚧 **Work in progress.** The store works end to end on a real database, including saved orders. Accounts and the CRM are still being built.
 
 ## Features
 
@@ -12,14 +12,13 @@ A sneaker store for men and women, built with Next.js, PostgreSQL and Prisma. A 
 - **Search:** live suggestions as you type, plus a full results page
 - **Product page:** photo gallery, colourways, and sizes with live stock
 - **Bag and wishlist:** saved in the browser, so they survive a page reload
-- **Checkout:** form with checks on every field and an order confirmation (demo only, no payment is taken)
+- **Checkout and orders:** form with checks on every field; Pay saves a real order in PostgreSQL, lowers the stock and checks prices on the server, all in one transaction (demo card, no payment is taken)
 - **Catalogue:** 70+ products from 14 brands, with colourways, UK sizes and stock, stored in PostgreSQL
 - **Home page banner:** a carousel with a big slogan, one short line and one button per slide
-- **Tests:** unit tests for the bag, checkout totals, filters and search
+- **Tests:** unit tests for the bag, checkout totals and form checks, filters and search, plus database tests for placing orders
 
 ### In progress
 - User accounts (sign up and log in)
-- Saving orders to the database
 - CRM for managing products, stock and orders
 
 ## Tech stack

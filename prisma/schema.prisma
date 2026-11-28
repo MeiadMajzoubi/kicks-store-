@@ -89,3 +89,38 @@ model Size {
 
   @@unique([variantId, value])
 }
+
+// A placed order. It keeps its own copy of every shoe's details (no link to Product), because
+// the seed deletes and re-adds the catalogue, and an old order must never change. Money is in
+// cents so totals add up exactly. No card details are ever stored.
+model Order {
+  id         String      @id @default(cuid())
+  number     String      @unique // "RK-482913", shown to the shopper
+  checkoutId String      @unique // one per checkout page visit: a repeated Pay returns the same order
+  email      String
+  firstName  String
+  lastName   String
+  address    String
+  city       String
+  postcode   String
+  subtotal   Int
+  delivery   Int
+  total      Int
+  createdAt  DateTime    @default(now())
+  lines      OrderLine[]
+}
+
+model OrderLine {
+  id          String @id @default(cuid())
+  orderId     String
+  order       Order  @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId   String
+  productName String
+  variant     Int // colourway position, as in the bag
+  image       String
+  size        Float
+  quantity    Int
+  unitPrice   Int // what one pair cost, in cents (the sale price when on sale)
+
+  @@index([orderId])
+}
