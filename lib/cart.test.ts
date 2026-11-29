@@ -4,6 +4,7 @@ import {
   changeSize,
   clearCart,
   removeFromCart,
+  removeOrdered,
   restoreToCart,
   setQuantity,
   type CartItem,
@@ -92,6 +93,25 @@ describe("removeFromCart and clearCart", () => {
   test("clearCart empties the bag", () => {
     addToCart("m37", 0, 9, LIMIT);
     clearCart();
+    expect(saved()).toEqual([]);
+  });
+});
+
+describe("removeOrdered", () => {
+  test("takes out the pairs already ordered and keeps the new ones", () => {
+    addToCart("m37", 0, 9, LIMIT);
+    setQuantity("m37-0-9", 3, LIMIT);
+    addToCart("m38", 0, 6, LIMIT);
+    removeOrdered([{ productId: "m37", variant: 0, size: 9, quantity: 1 }]);
+    expect(saved().map((item) => [item.key, item.quantity])).toEqual([["m37-0-9", 2], ["m38-0-6", 1]]);
+  });
+
+  test("a line fully ordered disappears, and a shoe no longer in the bag is ignored", () => {
+    addToCart("m37", 0, 9, LIMIT);
+    removeOrdered([
+      { productId: "m37", variant: 0, size: 9, quantity: 4 },
+      { productId: "m99", variant: 0, size: 9, quantity: 1 },
+    ]);
     expect(saved()).toEqual([]);
   });
 });

@@ -3,7 +3,13 @@
 import { z } from "zod";
 import { MAX_QUANTITY } from "@/lib/checkout";
 import { CONTACT_CHECKS, findErrors, type ContactFields } from "@/lib/checkout-form";
-import { PriceChangedError, SoldOutError, placeOrder as saveOrder, type OrderItem } from "@/lib/orders";
+import {
+  AlreadyPlacedError,
+  PriceChangedError,
+  SoldOutError,
+  placeOrder as saveOrder,
+  type OrderItem,
+} from "@/lib/orders";
 
 /*
  * The Pay button's server side. Anyone can call this directly, so every part of the request
@@ -37,6 +43,7 @@ export type PlaceOrderResult =
   | { ok: false; reason: "invalid"; fieldErrors: Partial<Record<keyof ContactFields, string>> }
   | { ok: false; reason: "sold-out"; items: OrderItem[] }
   | { ok: false; reason: "price-changed"; total: number }
+  | { ok: false; reason: "already-placed"; number: string; items: OrderItem[] }
   | { ok: false; reason: "failed" };
 
 export async function placeOrder(input: unknown): Promise<PlaceOrderResult> {
@@ -50,6 +57,9 @@ export async function placeOrder(input: unknown): Promise<PlaceOrderResult> {
     const { number } = await saveOrder(parsed.data);
     return { ok: true, number };
   } catch (error) {
+    if (error instanceof AlreadyPlacedError) {
+      return { ok: false, reason: "already-placed", number: error.number, items: error.items };
+    }
     if (error instanceof SoldOutError) return { ok: false, reason: "sold-out", items: error.items };
     if (error instanceof PriceChangedError) return { ok: false, reason: "price-changed", total: error.total };
     // Logged for us; the shopper gets a plain message and can try again.

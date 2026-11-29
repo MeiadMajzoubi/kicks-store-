@@ -2,7 +2,7 @@
 import "dotenv/config";
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "vitest";
 import { bagTotals, toCents } from "@/lib/checkout";
-import { PriceChangedError, SoldOutError, placeOrder, type OrderRequest } from "@/lib/orders";
+import { AlreadyPlacedError, PriceChangedError, SoldOutError, placeOrder, type OrderRequest } from "@/lib/orders";
 import { prisma } from "@/lib/prisma";
 
 /*
@@ -66,6 +66,27 @@ describe.skipIf(!isLocal)("placeOrder (database)", () => {
 
     expect(second.number).toBe(first.number);
     expect(await stockNow()).toBe(4);
+  });
+
+  test("the same checkout with a different bag: says it was already placed and changes nothing", async () => {
+    await setStock(5);
+    const first = request(1);
+    const { number } = await placeOrder(first);
+    const changed = { ...request(2), checkoutId: first.checkoutId };
+
+    const error = await placeOrder(changed).catch((caught) => caught);
+    expect(error).toBeInstanceOf(AlreadyPlacedError);
+    expect(error).toMatchObject({ number, items: first.items });
+    expect(await stockNow()).toBe(4);
+  });
+
+  test("the same checkout with a different address: says it was already placed", async () => {
+    await setStock(5);
+    const first = request(1);
+    await placeOrder(first);
+    const moved = { ...first, contact: { ...first.contact, address: "2 Other Road" } };
+
+    await expect(placeOrder(moved)).rejects.toBeInstanceOf(AlreadyPlacedError);
   });
 
   test("not enough pairs: throws SoldOutError and saves nothing", async () => {

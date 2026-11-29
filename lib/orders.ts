@@ -31,6 +31,20 @@ export class SoldOutError extends Error {
   }
 }
 
+/**
+ * This checkout already has an order, and the new request asks for something else (the reply got
+ * lost, then the bag or the details changed). `items` is what the saved order holds.
+ */
+export class AlreadyPlacedError extends Error {
+  constructor(
+    readonly number: string,
+    readonly items: OrderItem[],
+  ) {
+    super("This checkout already has a different order");
+    this.name = "AlreadyPlacedError";
+  }
+}
+
 /** A price changed since the checkout page loaded; `total` is the new total in cents. */
 export class PriceChangedError extends Error {
   constructor(readonly total: number) {
@@ -46,11 +60,12 @@ const MAX_ATTEMPTS = 3;
 
 /**
  * Saves the order and lowers the stock, or throws SoldOutError / PriceChangedError.
- * Sending the same checkoutId again returns the order already placed.
+ * Sending the same request again returns the order already placed; the same checkoutId with
+ * anything changed throws AlreadyPlacedError.
  */
 export async function placeOrder(request: OrderRequest): Promise<{ number: string }> {
   const placed = await findByCheckout(request.checkoutId);
-  if (placed) return placed;
+  if (placed) return replay(placed, request);
 
   for (let attempt = 1; ; attempt++) {
     try {
@@ -60,14 +75,43 @@ export async function placeOrder(request: OrderRequest): Promise<{ number: strin
       if (!(error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002")) throw error;
       // The same checkout sent twice at once: the first one won, so return it.
       const winner = await findByCheckout(request.checkoutId);
-      if (winner) return winner;
+      if (winner) return replay(winner, request);
       if (attempt >= MAX_ATTEMPTS) throw error;
     }
   }
 }
 
 const findByCheckout = (checkoutId: string) =>
-  prisma.order.findUnique({ where: { checkoutId }, select: { number: true } });
+  prisma.order.findUnique({
+    where: { checkoutId },
+    select: {
+      number: true,
+      total: true,
+      email: true,
+      firstName: true,
+      lastName: true,
+      address: true,
+      city: true,
+      postcode: true,
+      lines: { select: { productId: true, variant: true, size: true, quantity: true } },
+    },
+  });
+
+type SavedOrder = NonNullable<Awaited<ReturnType<typeof findByCheckout>>>;
+
+/** A bag as one comparable text, whatever order its lines are in. */
+const bagText = (items: readonly OrderItem[]) =>
+  items.map((item) => `${item.productId}|${item.variant}|${item.size}|${item.quantity}`).sort().join();
+
+/** The answer for a checkout that already has an order: its number, only if it is the same order. */
+function replay(saved: SavedOrder, request: OrderRequest) {
+  const same =
+    saved.total === request.expectedTotal &&
+    bagText(saved.lines) === bagText(request.items) &&
+    Object.entries(request.contact).every(([field, value]) => saved[field as keyof ContactFields] === value);
+  if (!same) throw new AlreadyPlacedError(saved.number, saved.lines);
+  return { number: saved.number };
+}
 
 async function createOrder(tx: Prisma.TransactionClient, request: OrderRequest) {
   // Always lower stock in the same order (product, colourway, size), so two orders for the

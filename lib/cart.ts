@@ -134,6 +134,17 @@ export function restoreToCart(item: CartItem, index: number, limit: number) {
   save(next);
 }
 
+/** Takes out pairs that are already in a saved order, leaving anything added since. */
+export function removeOrdered(ordered: readonly Pick<CartItem, "productId" | "variant" | "size" | "quantity">[]) {
+  load();
+  const bought = new Map(ordered.map((item) => [lineKey(item.productId, item.variant, item.size), item.quantity]));
+  save(
+    items
+      .map((item) => ({ ...item, quantity: item.quantity - (bought.get(item.key) ?? 0) }))
+      .filter((item) => item.quantity > 0),
+  );
+}
+
 /** Empty the bag, once an order is placed. */
 export function clearCart() {
   save(EMPTY);

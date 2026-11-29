@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { Dialog } from "@base-ui/react/dialog";
 import { Lock, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { clearCart, useCart } from "@/lib/cart";
+import { clearCart, removeOrdered, useCart } from "@/lib/cart";
 import { colourName, effectivePrice } from "@/lib/catalog";
 import { placeOrder as sendOrder } from "@/app/checkout/actions";
 import { arrivalDate, bagLines, bagTotals, toCents, type Line } from "@/lib/checkout";
@@ -36,8 +36,8 @@ export default function CheckoutView({ products }: { products: Product[] }) {
   const [fields, setFields] = useState(EMPTY_FIELDS);
   const [errors, setErrors] = useState<Partial<Record<keyof Fields, string>>>({});
   const [order, setOrder] = useState<Order | null>(null);
-  // One id per checkout visit: if Pay is pressed twice, the server returns the same order.
-  const [checkoutId] = useState(() => crypto.randomUUID());
+  // One id per checkout: if Pay is pressed twice, the server returns the same order.
+  const [checkoutId, setCheckoutId] = useState(() => crypto.randomUUID());
   const [problem, setProblem] = useState<ReactNode>(null);
   const [isPending, startTransition] = useTransition();
   const router = useRouter();
@@ -52,6 +52,11 @@ export default function CheckoutView({ products }: { products: Product[] }) {
     return (
       <div className="pb-10">
         <h1 className="text-2xl font-semibold tracking-[-0.02em]">Checkout</h1>
+        {problem && (
+          <p role="alert" className="mt-3 text-sm text-destructive">
+            {problem}
+          </p>
+        )}
         <p className="mt-3 text-[15px] text-muted-foreground">Your bag is empty, so there’s nothing to check out.</p>
         <Link href="/shop" className="text-link mt-2">
           Start shopping
@@ -95,6 +100,13 @@ export default function CheckoutView({ products }: { products: Product[] }) {
       } else if (result.reason === "invalid" && Object.keys(result.fieldErrors).length) {
         setErrors(result.fieldErrors);
         document.getElementById(Object.keys(result.fieldErrors)[0])?.focus();
+      } else if (result.reason === "already-placed") {
+        // An earlier reply got lost. Those pairs are bought; the rest is a new checkout.
+        removeOrdered(result.items);
+        setCheckoutId(crypto.randomUUID());
+        setProblem(
+          `Your earlier order ${result.number} had already gone through, so your later changes weren’t applied. Anything not in that order is still in your bag.`,
+        );
       } else if (result.reason === "sold-out") {
         const names = result.items.map((item) => {
           const line = lines.find((candidate) => candidate.productId === item.productId && candidate.variant === item.variant && candidate.size === item.size);
