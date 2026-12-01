@@ -83,6 +83,12 @@ export async function placeOrder(request: OrderRequest): Promise<{ number: strin
   }
 }
 
+/** The order number for a checkout, or null if no order was saved. Nothing personal is read. */
+export async function findOrderNumber(checkoutId: string) {
+  const order = await prisma.order.findUnique({ where: { checkoutId }, select: { number: true } });
+  return order?.number ?? null;
+}
+
 const findByCheckout = (checkoutId: string) =>
   prisma.order.findUnique({
     where: { checkoutId },

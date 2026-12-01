@@ -2,7 +2,7 @@
 import "dotenv/config";
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "vitest";
 import { bagTotals, toCents } from "@/lib/checkout";
-import { AlreadyPlacedError, PriceChangedError, SoldOutError, placeOrder, type OrderRequest } from "@/lib/orders";
+import { AlreadyPlacedError, PriceChangedError, SoldOutError, findOrderNumber, placeOrder, type OrderRequest } from "@/lib/orders";
 import { prisma } from "@/lib/prisma";
 
 /*
@@ -97,6 +97,14 @@ describe.skipIf(!isLocal)("placeOrder (database)", () => {
     const moved = { ...first, contact: { ...first.contact, address: "2 Other Road" } };
 
     await expect(placeOrder(moved)).rejects.toBeInstanceOf(AlreadyPlacedError);
+  });
+
+  test("findOrderNumber: the saved order's number, or null when nothing was saved", async () => {
+    await setStock(5);
+    const sent = request(1);
+    expect(await findOrderNumber(sent.checkoutId)).toBeNull();
+    const { number } = await placeOrder(sent);
+    expect(await findOrderNumber(sent.checkoutId)).toBe(number);
   });
 
   test("not enough pairs: throws SoldOutError and saves nothing", async () => {

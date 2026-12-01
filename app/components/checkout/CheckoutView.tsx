@@ -6,9 +6,9 @@ import { useRouter } from "next/navigation";
 import { Dialog } from "@base-ui/react/dialog";
 import { Lock, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { clearCart, removeOrdered, useCart } from "@/lib/cart";
+import { removeOrdered, useCart } from "@/lib/cart";
 import { colourName, effectivePrice } from "@/lib/catalog";
-import { placeOrder as sendOrder } from "@/app/checkout/actions";
+import { checkOrder, placeOrder as sendOrder, type CheckOrderResult } from "@/app/checkout/actions";
 import { arrivalDate, bagLines, bagTotals, toCents, type Line } from "@/lib/checkout";
 import {
   CARD_CHECKS,
@@ -40,6 +40,8 @@ export default function CheckoutView({ products }: { products: Product[] }) {
   const [checkoutId, setCheckoutId] = useState(() => crypto.randomUUID());
   const [problem, setProblem] = useState<ReactNode>(null);
   const [isPending, startTransition] = useTransition();
+  // Pay got no clear answer, so the page is asking the store whether the order arrived.
+  const [checking, setChecking] = useState(false);
   const router = useRouter();
 
   const lines = bagLines(products, cart);
@@ -84,19 +86,28 @@ export default function CheckoutView({ products }: { products: Product[] }) {
 
     setProblem(null);
     const { email, firstName, lastName, address, city, postcode } = fields;
+    // What this Pay sends, kept so the confirmation shows exactly what was ordered.
+    const ordered = lines;
+    const items = ordered.map(({ productId, variant, size, quantity }) => ({ productId, variant, size, quantity }));
+    const total = totals.total;
+    const placed = (number: string) => {
+      setOrder({ number, email: email.trim(), lines: ordered, total, arrives: arrivalDate() });
+      // Only the ordered pairs leave the bag; anything added in another tab meanwhile stays.
+      removeOrdered(items);
+      window.scrollTo({ top: 0 });
+    };
+
     startTransition(async () => {
       // Card details stay in the browser: no payment is taken, so the server never needs them.
       const result = await sendOrder({
         checkoutId,
-        expectedTotal: toCents(totals.total),
+        expectedTotal: toCents(total),
         contact: { email, firstName, lastName, address, city, postcode },
-        items: lines.map(({ productId, variant, size, quantity }) => ({ productId, variant, size, quantity })),
+        items,
       }).catch(() => ({ ok: false as const, reason: "failed" as const }));
 
       if (result.ok) {
-        setOrder({ number: result.number, email: email.trim(), lines, total: totals.total, arrives: arrivalDate() });
-        clearCart();
-        window.scrollTo({ top: 0 });
+        placed(result.number);
       } else if (result.reason === "invalid" && Object.keys(result.fieldErrors).length) {
         setErrors(result.fieldErrors);
         document.getElementById(Object.keys(result.fieldErrors)[0])?.focus();
@@ -127,7 +138,18 @@ export default function CheckoutView({ products }: { products: Product[] }) {
         // Reloads this page's prices, so the bag and the Pay button show the new total.
         router.refresh();
       } else {
-        setProblem("Your order wasn’t placed. Check your connection and try again.");
+        // No clear answer: the order may or may not have reached the store, so ask it.
+        setChecking(true);
+        const check = await askAboutOrder(checkoutId);
+        setChecking(false);
+        if (check.status === "placed") placed(check.number);
+        else if (check.status === "not-found") {
+          setProblem("Your order wasn’t placed. Press Pay to try again; you won’t be ordered twice.");
+        } else {
+          setProblem(
+            "We can’t reach Red Kicks right now, so we can’t tell if your order went through. Check your connection, then press Pay again; you won’t be ordered twice.",
+          );
+        }
       }
     });
   };
@@ -210,12 +232,24 @@ export default function CheckoutView({ products }: { products: Product[] }) {
           )}
           <Button type="submit" variant="solid" size="pill-lg" className="w-full" disabled={isPending}>
             <Lock aria-hidden="true" strokeWidth={2} className="size-4" />
-            {isPending ? "Placing order…" : `Pay ${currency.format(totals.total)}`}
+            {checking ? "Checking your order…" : isPending ? "Placing order…" : `Pay ${currency.format(totals.total)}`}
           </Button>
         </div>
       </form>
     </div>
   );
+}
+
+const wait = (ms: number) => new Promise((resolve) => window.setTimeout(resolve, ms));
+
+/** Asks the store up to three times, a little longer apart each time, before giving up. */
+async function askAboutOrder(checkoutId: string): Promise<CheckOrderResult> {
+  for (const delay of [1000, 1000, 2000]) {
+    await wait(delay);
+    const answer = await checkOrder({ checkoutId }).catch(() => ({ status: "unknown" as const }));
+    if (answer.status !== "unknown") return answer;
+  }
+  return { status: "unknown" };
 }
 
 /** A form step: fields on the left, a short note beside them on wide screens (Apple's "Some things to keep in mind"). */

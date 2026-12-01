@@ -5,6 +5,7 @@ import { MAX_QUANTITY } from "@/lib/checkout";
 import { CONTACT_CHECKS, findErrors, type ContactFields } from "@/lib/checkout-form";
 import {
   AlreadyPlacedError,
+  findOrderNumber,
   PriceChangedError,
   SoldOutError,
   placeOrder as saveOrder,
@@ -65,5 +66,25 @@ export async function placeOrder(input: unknown): Promise<PlaceOrderResult> {
     // Logged for us; the shopper gets a plain message and can try again.
     console.error("placeOrder failed", error);
     return { ok: false, reason: "failed" };
+  }
+}
+
+export type CheckOrderResult = { status: "placed"; number: string } | { status: "not-found" } | { status: "unknown" };
+
+const CheckInput = z.object({ checkoutId: z.uuid() });
+
+/**
+ * Asked when Pay got no clear answer: did this checkout's order get saved? Answers with the order
+ * number only. The checkout id is a random code made in the shopper's browser, so it can't be guessed.
+ */
+export async function checkOrder(input: unknown): Promise<CheckOrderResult> {
+  const parsed = CheckInput.safeParse(input);
+  if (!parsed.success) return { status: "not-found" };
+  try {
+    const number = await findOrderNumber(parsed.data.checkoutId);
+    return number ? { status: "placed", number } : { status: "not-found" };
+  } catch (error) {
+    console.error("checkOrder failed", error);
+    return { status: "unknown" };
   }
 }
