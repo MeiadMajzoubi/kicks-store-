@@ -68,6 +68,16 @@ describe.skipIf(!isLocal)("placeOrder (database)", () => {
     expect(await stockNow()).toBe(4);
   });
 
+  test("the same checkout sent twice at once with one pair left: both get the one order", async () => {
+    await setStock(1);
+    const sameCheckout = request(1);
+    const [first, second] = await Promise.all([placeOrder(sameCheckout), placeOrder(sameCheckout)]);
+
+    expect(second.number).toBe(first.number);
+    expect(await prisma.order.count({ where: { checkoutId: sameCheckout.checkoutId } })).toBe(1);
+    expect(await stockNow()).toBe(0);
+  });
+
   test("the same checkout with a different bag: says it was already placed and changes nothing", async () => {
     await setStock(5);
     const first = request(1);

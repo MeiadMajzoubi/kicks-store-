@@ -71,12 +71,14 @@ export async function placeOrder(request: OrderRequest): Promise<{ number: strin
     try {
       return await prisma.$transaction((tx) => createOrder(tx, request), { timeout: 10_000 });
     } catch (error) {
-      // A failed insert ends the whole transaction in Postgres, so a clash is retried from the start.
-      if (!(error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002")) throw error;
-      // The same checkout sent twice at once: the first one won, so return it.
-      const winner = await findByCheckout(request.checkoutId);
+      // The same checkout sent twice at once: if the other request saved the order, that is the answer,
+      // whatever went wrong here (usually "sold out", because the other one took the last pair).
+      // If this lookup fails too, the first error is the one worth reporting.
+      const winner = await findByCheckout(request.checkoutId).catch(() => null);
       if (winner) return replay(winner, request);
-      if (attempt >= MAX_ATTEMPTS) throw error;
+      // A failed insert ends the whole transaction in Postgres, so a clashing order number is retried from the start.
+      const clash = error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002";
+      if (!clash || attempt >= MAX_ATTEMPTS) throw error;
     }
   }
 }
