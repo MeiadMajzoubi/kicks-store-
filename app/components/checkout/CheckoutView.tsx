@@ -7,6 +7,7 @@ import { Dialog } from "@base-ui/react/dialog";
 import { Lock, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { removeOrdered, useCart } from "@/lib/cart";
+import { currentCheckoutId, finishCheckout } from "@/lib/checkout-id";
 import { colourName, effectivePrice } from "@/lib/catalog";
 import { checkOrder, placeOrder as sendOrder, type CheckOrderResult } from "@/app/checkout/actions";
 import { arrivalDate, bagLines, bagTotals, toCents, type Line } from "@/lib/checkout";
@@ -36,8 +37,6 @@ export default function CheckoutView({ products }: { products: Product[] }) {
   const [fields, setFields] = useState(EMPTY_FIELDS);
   const [errors, setErrors] = useState<Partial<Record<keyof Fields, string>>>({});
   const [order, setOrder] = useState<Order | null>(null);
-  // One id per checkout: if Pay is pressed twice, the server returns the same order.
-  const [checkoutId, setCheckoutId] = useState(() => crypto.randomUUID());
   const [problem, setProblem] = useState<ReactNode>(null);
   const [isPending, startTransition] = useTransition();
   // Pay got no clear answer, so the page is asking the store whether the order arrived.
@@ -90,7 +89,11 @@ export default function CheckoutView({ products }: { products: Product[] }) {
     const ordered = lines;
     const items = ordered.map(({ productId, variant, size, quantity }) => ({ productId, variant, size, quantity }));
     const total = totals.total;
+    // The same code until an order is confirmed, even after a reload, so pressing Pay again
+    // returns the order already saved instead of making a second one.
+    const checkoutId = currentCheckoutId();
     const placed = (number: string) => {
+      finishCheckout();
       setOrder({ number, email: email.trim(), lines: ordered, total, arrives: arrivalDate() });
       // Only the ordered pairs leave the bag; anything added in another tab meanwhile stays.
       removeOrdered(items);
@@ -114,7 +117,7 @@ export default function CheckoutView({ products }: { products: Product[] }) {
       } else if (result.reason === "already-placed") {
         // An earlier reply got lost. Those pairs are bought; the rest is a new checkout.
         removeOrdered(result.items);
-        setCheckoutId(crypto.randomUUID());
+        finishCheckout();
         setProblem(
           `Your earlier order ${result.number} had already gone through, so your later changes weren’t applied. Anything not in that order is still in your bag.`,
         );
