@@ -106,9 +106,9 @@ Run the tests with `npm test`.
 - [x] Store UI: browse, filter, search, product page
 - [x] Bag, wishlist and checkout
 - [x] PostgreSQL and Prisma replace the mock data
-- [ ] Input validation on the server
+- [x] Input validation on the server
+- [x] Save orders to the database
 - [ ] User accounts and admin role
-- [ ] Save orders to the database
 - [ ] Move to a monorepo with a shared package
 - [ ] CRM app: products, stock and orders
 - [ ] Deploy
