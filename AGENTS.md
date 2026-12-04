@@ -20,7 +20,7 @@ Red Kicks is a portfolio sneaker store, a rebuild of redkicks.ir. The bar is a w
 | Framework | Next.js 16 App Router, React 19, TypeScript (read `node_modules/next/dist/docs/` first, see above) |
 | Styling | Tailwind CSS 4, shadcn/ui on Base UI. `DESIGN.md` is the design authority |
 | Data | PostgreSQL 17 in Docker (`docker-compose.yml`, port 5000), Prisma 7 with `@prisma/adapter-pg` |
-| Tests | Vitest (jsdom) for unit tests; `@playwright/test` is installed for browser tests |
+| Tests | Vitest: unit tests (jsdom) and database tests (`lib/orders.test.ts`, needs Docker running). `@playwright/test` is installed, but there are no browser tests yet |
 | Package manager | **npm** (`package-lock.json`). Do not switch to pnpm, yarn or bun |
 
 Roadmap: 1 test everything ✅ · 2 clean code ✅ · 3 real orders (save orders, lower stock, server
@@ -39,7 +39,7 @@ price check, one DB transaction) · 4 sign-in (accounts, order history, synced w
 - `prisma/`: schema, migrations, seed. `lib/generated/prisma` is generated: never edit it.
 
 Rules:
-- Only server code touches Prisma (`lib/prisma.ts`, `lib/products.ts`, future `lib/orders.ts`).
+- Only server code touches Prisma (`lib/prisma.ts`, `lib/products.ts`, `lib/orders.ts`).
   Client components may import **types** from these files, never values.
 - Dependencies point one way: `app → lib/data`, never `lib → app`. `mix.ts` imports nothing
   from `catalog.ts`.
