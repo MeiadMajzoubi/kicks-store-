@@ -86,11 +86,14 @@ You need Node.js and Docker.
    ```bash
    docker compose up -d
    ```
-4. Create the tables and load the products:
+4. Create the tables, build the database client, and load the products:
    ```bash
    npx prisma migrate dev
+   npx prisma generate
    npx prisma db seed
    ```
+   The client is built into `lib/generated/prisma`, which is not in git, so `npx prisma generate` is needed after
+   every fresh download and after any change to `prisma/schema.prisma`.
 5. Run the app at http://localhost:3000:
    ```bash
    npm run dev

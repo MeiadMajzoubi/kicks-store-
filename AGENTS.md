@@ -54,7 +54,8 @@ Rules:
 
 ```bash
 docker compose up -d            # start Postgres
-npx prisma migrate dev          # apply migrations (and regenerate the client)
+npx prisma migrate dev          # apply migrations (does NOT rebuild the client)
+npx prisma generate             # rebuild the client after any schema change, then restart npm run dev
 npx prisma db seed              # reset the catalogue (deletes every product, then re-adds them)
 npm run dev                     # http://localhost:3000
 npm run lint                    # ESLint
