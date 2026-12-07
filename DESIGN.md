@@ -101,6 +101,9 @@ as its own task (ink background, `--surface` becomes `#222`, red stays `#d71920`
   `text-4xl`, never for body or buttons.
 - Numbers that line up (prices, sizes, totals, quantities): `tabular-nums` in Geist.
   No monospace font for prices or labels.
+- Both faces are kept in the project (`app/fonts/`, Latin set, loaded with `next/font/local` in
+  `app/layout.tsx`), not downloaded from Google Fonts, so the site looks the same when Google is
+  slow or blocked. Their licences sit next to them (`*-OFL.txt`).
 
 ### 4.2 Scale (use these, nothing in between)
 

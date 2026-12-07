@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Anton, Geist } from "next/font/google";
+import localFont from "next/font/local";
 import "./globals.css";
 import Navbar from "./components/Navbar";
 import AnnouncementBar from "./components/AnnouncementBar";
@@ -7,16 +7,22 @@ import Footer from "./components/Footer";
 import SiteChrome from "./components/SiteChrome";
 import { getSearchProducts } from "@/lib/products";
 
-const geistSans = Geist({
+// The fonts live in app/fonts (Latin set, the same files Google Fonts serves), so the site never
+// depends on reaching Google: if it can't, pages fall back to Arial. Both are under the SIL Open Font
+// License; see app/fonts/*-OFL.txt.
+const geistSans = localFont({
+  src: "./fonts/Geist-latin.woff2",
   variable: "--font-geist-sans",
-  subsets: ["latin"],
+  weight: "100 900",
+  display: "swap",
 });
 
 // Heavy condensed face for big slogans (hero, 404): the sports-poster look.
-const anton = Anton({
+const anton = localFont({
+  src: "./fonts/Anton-latin.woff2",
   variable: "--font-anton",
   weight: "400",
-  subsets: ["latin"],
+  display: "swap",
 });
 
 export const metadata: Metadata = {
