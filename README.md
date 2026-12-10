@@ -28,7 +28,7 @@ A sneaker store for men and women, built with Next.js, PostgreSQL and Prisma. A 
 | Framework | Next.js 16 (App Router), React 19, TypeScript |
 | Styling | Tailwind CSS 4, shadcn/ui on Base UI |
 | Database | PostgreSQL 17 (Docker), Prisma 7 |
-| Testing | Vitest |
+| Testing | Vitest: unit tests, plus database tests that need Docker running |
 
 ## Architecture
 
@@ -62,6 +62,8 @@ PostgreSQL
 | Product | Name, gender, category, price, sale price, flags (new, featured, trending) |
 | Variant | One colourway of a product: its colours and photos |
 | Size | One size of a colourway, with how many are in stock |
+| Order | A placed order: contact details and totals in cents, plus a checkout code so it is never saved twice |
+| OrderLine | One shoe in an order: its own copy of the name, colourway, size, quantity and price paid |
 
 ## Design
 
@@ -77,10 +79,9 @@ You need Node.js and Docker.
    ```bash
    npm install
    ```
-2. Create a `.env` file with these two values (never commit it). The database user and name come from `docker-compose.yml`:
-   ```
-   POSTGRES_PASSWORD=your-password
-   DATABASE_URL=postgresql://Meiad:your-password@localhost:5000/kicks-store
+2. Copy `.env.example` to `.env` and put your own password in both places (never commit `.env`):
+   ```bash
+   cp .env.example .env
    ```
 3. Start the database:
    ```bash
@@ -99,7 +100,8 @@ You need Node.js and Docker.
    npm run dev
    ```
 
-Run the tests with `npm test`.
+Run the tests once with `npx vitest run` (`npm test` keeps running and re-tests on every save). The database tests
+in `lib/orders.test.ts` need Docker running; they add test orders and remove them afterwards.
 
 ## Roadmap
 

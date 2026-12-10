@@ -50,6 +50,28 @@ Rules:
 - Server Actions are public endpoints: validate every input, never trust prices or stock from the
   browser, return only what the UI shows.
 
+### Orders: do not break
+
+`lib/orders.ts` and `app/checkout/actions.ts` handle every order. Keep these rules, and keep
+`lib/orders.test.ts` passing:
+- Prices and stock are read from the database inside the order transaction, never from the browser.
+- Money in orders is whole cents (`toCents` in `lib/checkout.ts`), never decimals.
+- Stock goes down in one conditional update (only if `stock >= quantity`), never read-then-write.
+- Sizes are updated in a fixed order (product, colourway, size), so two orders can't block each other.
+- One order per `checkoutId`. The browser keeps it (`lib/checkout-id.ts`) until the order is
+  confirmed. The same request again returns the saved order; a changed one gets "already placed".
+- Order lines keep their own copy of the shoe's name, size, price and image, with no link to
+  `Product`, because the seed deletes and re-adds every product.
+
+### Database and secrets
+
+- Change the database only through `prisma/schema.prisma` and a new migration
+  (`npx prisma migrate dev --name <what-changed>`), then `npx prisma generate`.
+  Never edit a migration that has already been applied.
+- Secrets live in `.env`, which is never committed. Add every new variable's name (not its value)
+  to `.env.example`.
+- Never log or return personal data (names, emails, addresses) to anyone but its owner.
+
 ## 3. Commands
 
 ```bash
