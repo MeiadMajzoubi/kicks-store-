@@ -133,7 +133,7 @@ export default function AuthFlow() {
 
   return (
     <form noValidate onSubmit={submit} className="mt-4 grid gap-5">
-      <p aria-live="polite" className="text-[15px] text-muted-foreground">
+      <p aria-live="polite" className="text-center text-[15px] text-muted-foreground">
         {INTRO[step]}
       </p>
 
