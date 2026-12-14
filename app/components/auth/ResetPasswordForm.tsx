@@ -55,6 +55,7 @@ export default function ResetPasswordForm({ token }: { token: string }) {
         name="password"
         label="New password (at least 8 characters)"
         type="password"
+        revealable
         value={password}
         error={error}
         onChange={setPassword}

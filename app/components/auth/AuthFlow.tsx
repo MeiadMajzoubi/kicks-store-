@@ -190,6 +190,7 @@ export default function AuthFlow() {
           name="password"
           label={step === "join" ? "Password (at least 8 characters)" : "Password"}
           type="password"
+          revealable
           value={password}
           error={errors.password}
           onChange={setPassword}
