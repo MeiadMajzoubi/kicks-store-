@@ -1,10 +1,23 @@
 import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { nextCookies } from "better-auth/next-js";
+import { sendPasswordResetEmail } from "./email";
 import { prisma } from "./prisma";
 
 export const auth = betterAuth({
   database: prismaAdapter(prisma, { provider: "postgresql" }),
-  emailAndPassword: { enabled: true },
+  emailAndPassword: {
+    enabled: true,
+    // Not awaited (Better Auth's advice): the answer takes the same time whether or not the email has an account.
+    sendResetPassword: async ({ url }) => {
+      void sendPasswordResetEmail(url).catch((error) => console.error("Password reset email failed", error));
+    },
+    // A new password signs out every device, in case someone else was signed in.
+    revokeSessionsOnPasswordReset: true,
+  },
+  rateLimit: {
+    // At most 3 reset emails a minute from one visitor, so nobody can flood someone's inbox.
+    customRules: { "/request-password-reset": { window: 60, max: 3 } },
+  },
   plugins: [nextCookies()],
 });

@@ -113,6 +113,7 @@ in `lib/orders.test.ts` need Docker running; they add test orders and remove the
 - [ ] User accounts and admin role
 - [ ] Move to a monorepo with a shared package
 - [ ] CRM app: products, stock and orders
+- [ ] Email service, so password-reset links are emailed (until then they print in the `npm run dev` terminal)
 - [ ] Deploy
 
 ## Author

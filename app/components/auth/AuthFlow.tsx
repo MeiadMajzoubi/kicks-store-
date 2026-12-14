@@ -14,9 +14,10 @@ import Field from "../forms/Field";
  *   1. email -> we check whether it has an account
  *   2a. it does -> password -> sign in
  *   2b. it doesn't -> name and a new password -> create the account
+ *   Forgot password (from 2a) -> Better Auth sends a reset link -> "check your email"
  */
 
-type Step = "email" | "password" | "join";
+type Step = "email" | "password" | "join" | "sent";
 type Errors = { email?: string; name?: string; password?: string };
 type AuthError = { code?: string; status?: number } | null;
 
@@ -24,16 +25,18 @@ const INTRO: Record<Step, string> = {
   email: "Enter your email to sign in, or to create an account if you don't have one yet.",
   password: "Welcome back. Enter your password.",
   join: "You're new here. Add your name and a password to create your account.",
+  sent: "If this email has an account, we've sent it a link to choose a new password. The link works once, for 1 hour.",
 };
 
 const BUTTON: Record<Step, [string, string]> = {
   email: ["Continue", "Checking…"],
   password: ["Sign in", "Signing in…"],
   join: ["Create account", "Creating account…"],
+  sent: ["Back to sign in", "Back to sign in"],
 };
 
 // The first box of each step, which gets the cursor when the step appears.
-const FIRST_FIELD: Record<Step, string> = { email: "email", password: "password", join: "name" };
+const FIRST_FIELD: Record<Step, string> = { email: "email", password: "password", join: "name", sent: "back" };
 
 const TOO_MANY = "Too many tries. Wait a minute, then try again.";
 const UNREACHABLE = "We couldn't reach Red Kicks. Check your connection and try again.";
@@ -120,6 +123,21 @@ export default function AuthFlow() {
     } else setProblem(UNREACHABLE);
   }
 
+  async function forgotPassword() {
+    if (pending) return;
+    setProblem(null);
+    setErrors({});
+    setPending(true);
+    const { error } = await authClient
+      .requestPasswordReset({ email: email.trim(), redirectTo: new URL("/reset-password", window.location.origin).toString() })
+      .catch((): { error: AuthError } => ({ error: { code: "NETWORK" } }));
+    setPending(false);
+    if (!error) {
+      setPassword("");
+      setStep("sent");
+    } else setProblem(error.status === 429 ? TOO_MANY : UNREACHABLE);
+  }
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (pending) return;
@@ -127,7 +145,8 @@ export default function AuthFlow() {
     setPending(true);
     if (step === "email") await continueWithEmail();
     else if (step === "password") await signIn();
-    else await join();
+    else if (step === "join") await join();
+    else setStep("password");
     setPending(false);
   }
 
@@ -135,6 +154,9 @@ export default function AuthFlow() {
     <form noValidate onSubmit={submit} className="mt-4 grid gap-5">
       <p aria-live="polite" className="text-center text-[15px] text-muted-foreground">
         {INTRO[step]}
+        {step === "sent" && process.env.NODE_ENV !== "production" && (
+          <span className="mt-2 block">There&rsquo;s no email service yet: the link is in the terminal running npm run dev.</span>
+        )}
       </p>
 
       {step === "email" ? (
@@ -163,7 +185,7 @@ export default function AuthFlow() {
         <Field name="name" label="Name" value={name} error={errors.name} onChange={setName} autoComplete="name" />
       )}
 
-      {step !== "email" && (
+      {(step === "password" || step === "join") && (
         <Field
           name="password"
           label={step === "join" ? "Password (at least 8 characters)" : "Password"}
@@ -175,13 +197,19 @@ export default function AuthFlow() {
         />
       )}
 
+      {step === "password" && (
+        <button type="button" onClick={forgotPassword} disabled={pending} className="text-link justify-self-start">
+          Forgot password?
+        </button>
+      )}
+
       {problem && (
         <p role="alert" className="text-sm text-destructive">
           {problem}
         </p>
       )}
 
-      <Button type="submit" variant="solid" size="pill-lg" className="w-full" disabled={pending}>
+      <Button id="back" type="submit" variant="solid" size="pill-lg" className="w-full" disabled={pending}>
         {BUTTON[step][pending ? 1 : 0]}
       </Button>
     </form>
