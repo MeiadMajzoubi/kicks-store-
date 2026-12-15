@@ -391,3 +391,15 @@
     animation: none;
   }
 }
+
+/* DEVELOPMENT ONLY: the night view from app/components/dev/NightMode.tsx (never in the real site).
+   Flips the colours for tired eyes; photos and videos are flipped back so they keep their real colours. */
+html.dev-night {
+  filter: invert(0.9) hue-rotate(180deg);
+  background: #fff;
+}
+
+html.dev-night img,
+html.dev-night video {
+  filter: invert(1) hue-rotate(180deg);
+}

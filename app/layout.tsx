@@ -5,6 +5,7 @@ import Navbar from "./components/Navbar";
 import AnnouncementBar from "./components/AnnouncementBar";
 import Footer from "./components/Footer";
 import SiteChrome from "./components/SiteChrome";
+import NightMode from "./components/dev/NightMode";
 import { getSearchProducts } from "@/lib/products";
 
 // The fonts live in app/fonts (Latin set, the same files Google Fonts serves), so the site never
@@ -62,6 +63,8 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
         >
           {children}
         </SiteChrome>
+        {/* Development only: a night view to rest the eyes. Never part of the real site. */}
+        {process.env.NODE_ENV === "development" && <NightMode />}
       </body>
     </html>
   );
