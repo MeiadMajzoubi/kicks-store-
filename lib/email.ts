@@ -8,7 +8,7 @@
 
 export async function sendPasswordResetEmail(url: string) {
   if (process.env.NODE_ENV !== "production") {
-    console.info(`\n[dev email] Password reset link (valid 1 hour, works once):\n${url}\n`);
+    console.info(`\n[dev email] Password reset link (valid 20 minutes, works once):\n${url}\n`);
     return;
   }
   console.error("No email service is set up: a password reset email was not sent.");

@@ -14,6 +14,8 @@ export const auth = betterAuth({
     },
     // A new password signs out every device, in case someone else was signed in.
     revokeSessionsOnPasswordReset: true,
+    // A reset link works for 20 minutes (Better Auth's default is 1 hour), so a leaked link expires sooner.
+    resetPasswordTokenExpiresIn: 60 * 20,
   },
   rateLimit: {
     // At most 3 reset emails a minute from one visitor, so nobody can flood someone's inbox.

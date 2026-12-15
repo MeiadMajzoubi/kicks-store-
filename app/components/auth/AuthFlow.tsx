@@ -25,7 +25,7 @@ const INTRO: Record<Step, string> = {
   email: "Enter your email to sign in, or to create an account if you don't have one yet.",
   password: "Welcome back. Enter your password.",
   join: "You're new here. Add your name and a password to create your account.",
-  sent: "If this email has an account, we've sent it a link to choose a new password. The link works once, for 1 hour.",
+  sent: "If this email has an account, we've sent it a link to choose a new password. The link works once, for 20 minutes.",
 };
 
 const BUTTON: Record<Step, [string, string]> = {
