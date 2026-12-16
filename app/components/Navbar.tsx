@@ -194,14 +194,14 @@ export default function Navbar({ searchProducts }: { searchProducts: SearchProdu
               <Heart aria-hidden="true" className="size-5" strokeWidth={1.75} />
               {savedCount > 0 && <CountBadge count={savedCount} />}
             </Link>
-            <button
-              type="button"
+            <Link
+              href="/account"
               aria-label="Account"
               onClick={closePanel}
               className="order-2 flex size-11 items-center justify-center rounded-full transition-colors duration-200 hover:text-brand lg:hidden"
             >
               <User aria-hidden="true" className="size-5" strokeWidth={1.75} />
-            </button>
+            </Link>
             <Link
               href="/cart"
               onClick={closePanel}

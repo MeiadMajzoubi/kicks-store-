@@ -121,9 +121,9 @@ export default function AnnouncementBar() {
             <Heart aria-hidden="true" className="size-5" strokeWidth={1.75} />
             {savedCount > 0 && <CountBadge count={savedCount} />}
           </Link>
-          <button type="button" aria-label="Account" className={controlClass}>
+          <Link href="/account" aria-label="Account" className={controlClass}>
             <User aria-hidden="true" className="size-5" strokeWidth={1.75} />
-          </button>
+          </Link>
         </div>
       </div>
     </div>
