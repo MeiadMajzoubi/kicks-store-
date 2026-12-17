@@ -18,8 +18,8 @@ export const auth = betterAuth({
     resetPasswordTokenExpiresIn: 60 * 20,
   },
   rateLimit: {
-    // At most 3 reset emails a minute from one visitor, so nobody can flood someone's inbox.
-    customRules: { "/request-password-reset": { window: 60, max: 3 } },
+    // One reset email a minute from one visitor, so nobody can flood someone's inbox.
+    customRules: { "/request-password-reset": { window: 60, max: 1 } },
   },
   plugins: [nextCookies()],
 });
