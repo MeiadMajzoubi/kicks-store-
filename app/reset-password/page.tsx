@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { buttonVariants } from "@/components/ui/button";
-import { resetCodeIsValid } from "@/lib/accounts";
+import { resetCodeEmail } from "@/lib/accounts";
 import ResetPasswordForm from "../components/auth/ResetPasswordForm";
 
 export const metadata: Metadata = {
@@ -18,15 +18,16 @@ export const metadata: Metadata = {
  */
 export default async function ResetPasswordPage({ searchParams }: PageProps<"/reset-password">) {
   const { token, error } = await searchParams;
-  const code = typeof token === "string" && !error && (await resetCodeIsValid(token)) ? token : null;
+  const code = typeof token === "string" && !error ? token : null;
+  const email = code ? await resetCodeEmail(code) : null;
 
   return (
     <main id="main-content" tabIndex={-1} className="content-shell flex-1 pt-8 pb-20 outline-none sm:pt-16">
       <div className="mx-auto max-w-md">
-        {code ? (
+        {code && email ? (
           <>
             <h1 className="section-title text-center">Choose a new password</h1>
-            <ResetPasswordForm token={code} />
+            <ResetPasswordForm token={code} email={email} />
           </>
         ) : (
           <div className="text-center">

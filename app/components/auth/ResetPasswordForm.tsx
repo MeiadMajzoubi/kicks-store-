@@ -2,14 +2,20 @@
 
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { authClient } from "@/lib/auth-client";
+import { finishCheckout } from "@/lib/checkout-id";
 import Field from "../forms/Field";
 
 type AuthError = { code?: string; status?: number } | null;
 
-/** A new password for the account the reset link belongs to. */
-export default function ResetPasswordForm({ token }: { token: string }) {
+/**
+ * A new password for the account the reset link belongs to. Saving it signs every device out, then
+ * signs this one back in with the new password and opens the account page.
+ */
+export default function ResetPasswordForm({ token, email }: { token: string; email: string }) {
+  const router = useRouter();
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | undefined>();
   const [problem, setProblem] = useState<"expired" | "too-many" | "unreachable" | null>(null);
@@ -30,8 +36,21 @@ export default function ResetPasswordForm({ token }: { token: string }) {
     const { error: failed } = await authClient
       .resetPassword({ newPassword: password, token })
       .catch((): { error: AuthError } => ({ error: { code: "NETWORK" } }));
+    if (!failed) {
+      // Every session was just deleted (other devices included); start a fresh one for this device only.
+      const { error: signInFailed } = await authClient.signIn
+        .email({ email, password })
+        .catch((): { error: AuthError } => ({ error: { code: "NETWORK" } }));
+      if (signInFailed) {
+        setPending(false);
+        return setDone(true); // saved, but not signed in: the message below asks them to sign in
+      }
+      finishCheckout();
+      router.push("/account");
+      router.refresh();
+      return;
+    }
     setPending(false);
-    if (!failed) return setDone(true);
     if (failed.code?.toUpperCase() === "INVALID_TOKEN") setProblem("expired");
     else if (failed.status === 429) setProblem("too-many");
     else setProblem("unreachable");
