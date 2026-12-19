@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { checkEmail } from "@/app/sign-in/actions";
 import { authClient } from "@/lib/auth-client";
@@ -10,20 +10,28 @@ import { finishCheckout } from "@/lib/checkout-id";
 import Field from "../forms/Field";
 
 /*
- * One page for signing in and joining, email first (the way Nike does it):
- *   1. email -> we check whether it has an account
- *   2a. it does -> password -> sign in
- *   2b. it doesn't -> name and a new password -> create the account
- *   Forgot password (from 2a) -> Better Auth sends a reset link -> "check your email"
+ * Signing in and joining, email first (the way Nike does it). Each step has its own URL:
+ *   1. /sign-in: email -> we check whether it has an account
+ *   2a. /sign-in/password: it does -> password -> sign in
+ *   2b. /sign-in/join: it doesn't -> name and a new password -> create the account
+ *   /sign-in/sent: forgot password (from 2a) -> Better Auth sends a reset link
+ * The URL decides the step, so the browser's Back button works. The email is kept here, never in the URL.
  */
 
 type Step = "email" | "password" | "join" | "sent";
 type Errors = { email?: string; name?: string; password?: string };
 type AuthError = { code?: string; status?: number } | null;
 
+const PATH: Record<Step, string> = {
+  email: "/sign-in",
+  password: "/sign-in/password",
+  join: "/sign-in/join",
+  sent: "/sign-in/sent",
+};
+
 const INTRO: Record<Step, string> = {
   email: "Enter your email to sign in, or to create an account if you don't have one yet.",
-  password: "Welcome back. Enter your password.",
+  password: "Welcome back. Enter your password to continue.",
   join: "You're new here. Add your name and a password to create your account.",
   sent: "If this email has an account, we've sent it a link to choose a new password. The link works once, for 20 minutes.",
 };
@@ -43,13 +51,22 @@ const UNREACHABLE = "We couldn't reach Red Kicks. Check your connection and try 
 
 export default function AuthFlow() {
   const router = useRouter();
-  const [step, setStep] = useState<Step>("email");
+  const pathname = usePathname();
+  const step = (Object.keys(PATH) as Step[]).find((name) => PATH[name] === pathname) ?? "email";
   const [email, setEmail] = useState("");
   const [name, setName] = useState("");
   const [password, setPassword] = useState("");
   const [errors, setErrors] = useState<Errors>({});
-  const [problem, setProblem] = useState<string | null>(null);
+  // Remembers its step, so a message from one step never shows on another after Back.
+  const [notice, setNotice] = useState<{ step: Step; text: string } | null>(null);
+  const problem = notice?.step === step ? notice.text : null;
   const [pending, setPending] = useState(false);
+
+  // Opened or reloaded on a later step: the email is gone, so start again from the first one.
+  const lostEmail = step !== "email" && !email;
+  useEffect(() => {
+    if (lostEmail) router.replace(PATH.email);
+  }, [lostEmail, router]);
 
   // Move the cursor to the new step's first box, but not when the page first opens.
   const firstRender = useRef(true);
@@ -61,6 +78,16 @@ export default function AuthFlow() {
     document.getElementById(FIRST_FIELD[step])?.focus();
   }, [step]);
 
+  function goTo(next: Step) {
+    setPassword("");
+    setErrors({});
+    router.push(PATH[next]);
+  }
+
+  function setProblem(text: string | null) {
+    setNotice(text ? { step, text } : null);
+  }
+
   /** Signed in: start a fresh checkout (the bag stays) and go to the account. */
   function done() {
     finishCheckout();
@@ -69,11 +96,9 @@ export default function AuthFlow() {
   }
 
   function changeEmail() {
-    setStep("email");
-    setPassword("");
     setName("");
-    setErrors({});
     setProblem(null);
+    goTo("email");
   }
 
   /** Shows errors; returns true if there were any (the first wrong box gets the cursor). */
@@ -87,8 +112,8 @@ export default function AuthFlow() {
   async function continueWithEmail() {
     if (showErrors(isEmail(email) ? {} : { email: "Enter an email like name@example.com" })) return;
     const { status } = await checkEmail({ email: email.trim() }).catch(() => ({ status: "failed" as const }));
-    if (status === "account") setStep("password");
-    else if (status === "new") setStep("join");
+    if (status === "account") goTo("password");
+    else if (status === "new") goTo("join");
     else if (status === "invalid") showErrors({ email: "Enter an email like name@example.com" });
     else setProblem(status === "too-many" ? TOO_MANY : UNREACHABLE);
   }
@@ -116,8 +141,7 @@ export default function AuthFlow() {
     if (error.status === 429) setProblem(TOO_MANY);
     else if (error.code === "USER_ALREADY_EXISTS" || error.code === "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL") {
       // Someone created an account with this email in the meantime: ask for its password instead.
-      setPassword("");
-      setStep("password");
+      goTo("password");
     } else if (error.code === "PASSWORD_TOO_SHORT" || error.code === "PASSWORD_TOO_LONG") {
       showErrors({ password: "Use between 8 and 128 characters" });
     } else setProblem(UNREACHABLE);
@@ -132,10 +156,8 @@ export default function AuthFlow() {
       .requestPasswordReset({ email: email.trim(), redirectTo: new URL("/reset-password", window.location.origin).toString() })
       .catch((): { error: AuthError } => ({ error: { code: "NETWORK" } }));
     setPending(false);
-    if (!error) {
-      setPassword("");
-      setStep("sent");
-    } else setProblem(error.status === 429 ? TOO_MANY : UNREACHABLE);
+    if (!error) goTo("sent");
+    else setProblem(error.status === 429 ? TOO_MANY : UNREACHABLE);
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -146,9 +168,11 @@ export default function AuthFlow() {
     if (step === "email") await continueWithEmail();
     else if (step === "password") await signIn();
     else if (step === "join") await join();
-    else setStep("password");
+    else goTo("password");
     setPending(false);
   }
+
+  if (lostEmail) return null;
 
   return (
     <form noValidate onSubmit={submit} className="mt-4 grid gap-5">
