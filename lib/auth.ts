@@ -17,6 +17,12 @@ export const auth = betterAuth({
     // A reset link works for 20 minutes (Better Auth's default is 1 hour), so a leaked link expires sooner.
     resetPasswordTokenExpiresIn: 60 * 20,
   },
+  session: {
+    // Signed out 7 days after signing in, however often they visit. Without this, a visit renews the
+    // database session but not the cookie, so a copied cookie could stay signed in for longer.
+    expiresIn: 60 * 60 * 24 * 7,
+    disableSessionRefresh: true,
+  },
   rateLimit: {
     // One reset email a minute from one visitor, so nobody can flood someone's inbox.
     customRules: { "/request-password-reset": { window: 60, max: 1 } },
