@@ -1,5 +1,97 @@
 # Red Kicks: project and AI workflow audit
 
+This file holds two audits. The newest is first.
+
+# Audit 2: sign-in (roadmap step 4a)
+
+- **Date:** 2026-12-21
+- **Commit audited:** `0cebe9b` on `main` (working tree clean)
+- **Scope:** everything added for sign-in (4a.1 to 4a.7): `lib/auth.ts`, `lib/auth-client.ts`, `lib/session.ts`,
+  `lib/accounts.ts`, `lib/email.ts`, `lib/rate-limit.ts`, `app/api/auth`, `app/sign-in` (layout, pages, actions),
+  `app/reset-password`, `app/account`, `app/components/auth/*`, `app/components/forms/Field.tsx`, `proxy.ts`
+- **Lenses used:** backend (`audit-suite:audit-as-backend-eng`), structure (`audit-as-structural-eng`), design
+  (`audit-as-design-eng`, checked against `DESIGN.md`). The first two skills are written for a Rust/Tauri app, so
+  they were used as checklists, not followed word for word (see finding #10 of audit 1)
+- **Changes made by the audit:** none, except this section
+
+## Summary
+
+The sign-in work is solid. Secrets stay on the server, the session cookie is `HttpOnly`, a new password signs out
+every other device, reset links last 20 minutes and work once, sessions end 10 days after signing in, and every
+private page checks the database through `requireUser()`; `proxy.ts` is only a fast first filter.
+
+The biggest risks are **outside** the sign-in code: the Next.js version has known critical security problems, and
+two things must exist before the site goes live (an email service, and rate limits that survive a restart).
+
+**1 Critical, 2 High, 4 Medium, 5 Low.**
+
+## Checks run
+
+All on 2026-12-21 against `0cebe9b`, with the Docker database running.
+
+| Check | Command | Result |
+|---|---|---|
+| Type check | `npx tsc --noEmit` | ✅ Passed |
+| Lint | `npx eslint .` | ✅ Passed |
+| Tests | `npx vitest run` | ✅ 11 files, 124 tests passed |
+| Production build | `npx next build` | ✅ Passed |
+| Dependency vulnerabilities | `npm audit --registry=https://registry.npmjs.org` | ❌ 28 found (3 critical, 10 high, 15 moderate). See #A1 |
+| Sign-in flows by hand | browser, production build | ✅ Earlier in step 4a: sign up, sign in, wrong password, forgot password, reset, sign out, proxy |
+
+## Findings
+
+| # | Priority | Area | Evidence | Recommendation |
+|---|---|---|---|---|
+| A1 | **Critical** | Dependencies | Installed `next` is 16.3.5. `npm audit` lists 17 Next.js advisories for it, including remote code execution in image optimization with SVG files and in `use cache` (GHSA-2464-fhr4-w9xw, GHSA-673q-mjm6-r5xr). Fixed in 16.5.3 (same major version). `npm run dev` also listens on all network interfaces (`0.0.0.0:3000`), so other devices on the same Wi-Fi can reach it. Most other warnings come from dev tools (`shadcn`, `prisma`, `eslint`), plus `sharp` (high, fix in 0.35.5) | Upgrade Next.js to 16.5.3 as its own task, following the bundled upgrade guide, then rerun every check. Run `npm audit fix` for the rest. Move `shadcn` to `devDependencies` (audit 1 #20) |
+| A2 | High | Email | `lib/email.ts` only prints reset links in development. In production nothing is sent, so **Forgot password does not work** on a live site | Connect an email service before deploying (already on the README roadmap) |
+| A3 | High | Rate limits | Better Auth keeps its counters in memory (default `storage: "memory"`), and so does `lib/rate-limit.ts` (`checkEmail`). Counters reset on every restart and are not shared between servers, so on a serverless host they barely limit anything. Better Auth's limits are also **off** outside production | Before deploying, set Better Auth's `rateLimit.storage` to `"database"` (or Redis) and move `checkEmail` onto the same store |
+| A4 | Medium | Accounts | No email verification. Anyone can create an account with someone else's email (`emailVerified` stays `false`). The real owner can take it back with Forgot password, but only once A2 is done | Turn on email verification together with the email service |
+| A5 | Medium | Tests | Automated tests cover `emailHasAccount` and `proxy.ts` only. Not covered: `resetCodeEmail` (fake, expired, valid code), `checkEmail` (bad input, too many tries), the 10-day session setting, and the sign-in pages themselves. The session bug fixed in `2ad116e` was found by hand | Add database tests for `resetCodeEmail` and the session length, unit tests for `checkEmail`, and one Playwright test: sign up, sign out, sign in |
+| A6 | Medium | Docs | `README.md` still lists "User accounts (sign up and log in)" under **In progress**. `AGENTS.md` §2 doesn't name the auth files, and has no rule that every private page must call `requireUser()` (the proxy alone is not security) | Move sign-in to Done in the README (keep "admin role" open). Add an "Auth: do not break" list to `AGENTS.md`, like the orders one |
+| A7 | Medium | Rate limits | `checkEmail` allows 200 checks a minute **in total**, so one person sending many requests can block the sign-in page for everyone for a minute | Acceptable for now; solved together with A3 (a shared store lets the per-visitor limit do the work) |
+| A8 | Low | Design | `DESIGN.md` §9.7 says inputs are `h-11` with a red focus ring and errors in `text-destructive`. `Field.tsx` (used by checkout and sign-in) uses `h-14`, an ink focus ring and `text-brand` errors, while the form messages in `AuthFlow` and `ResetPasswordForm` use `text-destructive`: two different reds in one form | Update §9.7 to match `Field.tsx`, and pick one red for form errors |
+| A9 | Low | Validation | The sign-up name has no maximum length on the server (none found in Better Auth's sign-up route, none in `AuthFlow`) | Add a limit (for example 100 characters) in a Better Auth hook and on the field |
+| A10 | Low | Data | Unused reset codes stay in the `verification` table after they expire (4 were found for the real account). They no longer work, but the table grows | Delete expired rows from time to time, or when a new code is made |
+| A11 | Low | Privacy | `checkEmail` tells anyone whether an email has an account (the Nike-style flow needs it). It is limited and answers nothing else | Keep, by design. Mention it in the README security notes |
+| A12 | Low | Structure | Auth components reach into checkout code: `finishCheckout()` in 3 places and `isEmail` from `lib/checkout-form.ts`. Both are deliberate (a new person must get a new checkout), but the email check lives in a checkout file | Optional: move `isEmail` to `lib/format.ts` or a small `lib/validate.ts` |
+
+## Things done well
+
+- Passwords and tokens never reach the browser or the logs; the reset page sends no referrer.
+- `server-only` guards every file that touches the database or the auth secret.
+- Fixed 10-day sessions (cookie and database end together), tested by moving dates in the database.
+- `proxy.ts` skips Next.js prefetches, with a test, after it caused 546 requests in 5 seconds after signing out.
+- Every sign-in step has its own URL and heading; the email is never put in the URL.
+
+## Status of audit 1 findings
+
+| # | Then | Now |
+|---|---|---|
+| 1, 2 | Setup missed `prisma generate` | ✅ Fixed (README and AGENTS.md) |
+| 3, 11 | README roadmap and tables out of date | ✅ Fixed |
+| 4 | Skills in two folders | ✅ Fixed (`.agents` removed) |
+| 8, 9 | No order, migration and secret rules | ✅ Fixed (AGENTS.md) |
+| 12 | No `.env.example` | ✅ Fixed |
+| 16 | Playwright line misleading | ✅ Fixed (AGENTS.md says there are no browser tests yet) |
+| 7 | AGENTS.md file list incomplete | ⚠️ Partly; auth files are now missing (A6) |
+| 5 | No CI | ❌ Open |
+| 6 | No rate limit on `placeOrder` | ❌ Open |
+| 13 | Postgres open to the local network | ❌ Open |
+| 14 | No `app/error.tsx` | ❌ Open |
+| 15 | No clear error when `DATABASE_URL` is missing | ❌ Open |
+| 10, 17-25 | Skills, small tests, scripts, formatting, prices in cents | Not rechecked |
+
+## Next steps
+
+1. **Before anything else:** upgrade Next.js (A1), as its own commit.
+2. **Small fixes now:** README and AGENTS.md (A6), DESIGN.md §9.7 and one error red (A8), name length (A9).
+3. **Tests:** A5.
+4. **Before deploying:** email service with verification (A2, A4), shared rate limits (A3, A7), plus audit 1 #5, #6, #13, #14.
+
+---
+
+# Audit 1: project and AI workflow
+
 - **Date:** 2026-12-01
 - **Commit audited:** `90f256b` on `main` (working tree clean)
 - **Scope:** the real repository at that commit, its Claude Code setup and its docs
