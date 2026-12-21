@@ -76,13 +76,14 @@ Rules:
 
 ```bash
 docker compose up -d            # start Postgres
-npx prisma migrate dev          # apply migrations (does NOT rebuild the client)
-npx prisma generate             # rebuild the client after any schema change, then restart npm run dev
-npx prisma db seed              # reset the catalogue (deletes every product, then re-adds them)
+npm run db:migrate              # apply migrations (does NOT rebuild the client)
+npm run db:generate             # rebuild the client after any schema change, then restart npm run dev
+npm run db:seed                 # reset the catalogue (deletes every product, then re-adds them)
 npm run dev                     # http://localhost:3000
-npm run lint                    # ESLint
-npx tsc --noEmit                # type check
-npx vitest run                  # unit tests, once
+npm run check                   # all four checks below, stops at the first failure
+npm run lint                    # ESLint, fails on any warning
+npm run typecheck               # type check
+npm run test:run                # unit tests, once (npm test keeps re-running on every save)
 npm run build                   # production build
 ```
 
@@ -104,7 +105,7 @@ npm run build                   # production build
 
 ## 5. Verification checklist (all must pass)
 
-1. `npm run lint`, `npx tsc --noEmit`, `npx vitest run`, `npm run build`.
+1. `npm run check` (lint, types, tests and build).
 2. Browser check of every page the change touches, in the in-app browser:
    phone (390×844), tablet (768×1024) and desktop. Reset the viewport to desktop afterwards.
    No console errors.

@@ -100,7 +100,8 @@ You need Node.js and Docker.
    npm run dev
    ```
 
-Run the tests once with `npx vitest run` (`npm test` keeps running and re-tests on every save). The database tests
+Run every check (lint, types, tests and build) with `npm run check`, or only the tests with `npm run test:run`
+(`npm test` keeps running and re-tests on every save). The database tests
 in `lib/orders.test.ts` need Docker running; they add test orders and remove them afterwards.
 
 ## Roadmap
