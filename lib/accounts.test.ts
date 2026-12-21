@@ -1,13 +1,14 @@
 // @vitest-environment node
 import "dotenv/config";
-import { afterAll, describe, expect, test } from "vitest";
+import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { emailHasAccount } from "@/lib/accounts";
 import { prisma } from "@/lib/prisma";
+import { isLocalDatabase, requireDatabase } from "@/lib/test-database";
 
 /* Runs against the local Docker database (start it with `docker compose up -d`). */
-const isLocal = /@(localhost|127\.0\.0\.1)[:/]/.test(process.env.DATABASE_URL ?? "");
 
-describe.skipIf(!isLocal)("emailHasAccount (database)", () => {
+describe.skipIf(!isLocalDatabase)("emailHasAccount (database)", () => {
+  beforeAll(requireDatabase);
   const id = `test-${crypto.randomUUID()}`;
   const email = `${id}@example.com`;
 

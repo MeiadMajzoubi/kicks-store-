@@ -4,14 +4,15 @@ import { afterAll, afterEach, beforeAll, describe, expect, test } from "vitest";
 import { bagTotals, toCents } from "@/lib/checkout";
 import { AlreadyPlacedError, PriceChangedError, SoldOutError, findOrderNumber, placeOrder, type OrderRequest } from "@/lib/orders";
 import { prisma } from "@/lib/prisma";
+import { isLocalDatabase, requireDatabase } from "@/lib/test-database";
 
 /*
  * Runs against the local Docker database (start it with `docker compose up -d`).
  * Each test sets one size's stock, places orders, then puts the stock back and deletes its orders.
  */
-const isLocal = /@(localhost|127\.0\.0\.1)[:/]/.test(process.env.DATABASE_URL ?? "");
 
-describe.skipIf(!isLocal)("placeOrder (database)", () => {
+describe.skipIf(!isLocalDatabase)("placeOrder (database)", () => {
+  beforeAll(requireDatabase);
   let shoe: { id: string; price: number; salePrice: number | null; sizeId: string; size: number; stock: number };
   const checkoutIds: string[] = [];
 
