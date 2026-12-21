@@ -7,7 +7,8 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       POSTGRES_DB: kicks-store
     ports:
-      - "5000:5432"
+      # Only this computer can reach the database, not other devices on the same network.
+      - "127.0.0.1:5000:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
 

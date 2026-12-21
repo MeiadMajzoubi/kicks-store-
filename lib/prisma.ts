@@ -2,7 +2,10 @@ import { PrismaClient } from "./generated/prisma/client"; //Creating a Prisma Cl
 
 import { PrismaPg } from "@prisma/adapter-pg"; //Creating a PostgreSQL adapter --> PostgreSQL requires a specific database driver for communication but Prisma Client speaks one language, The Adapter matches these 2 layers 
 
-const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL! }); //It tells the PostgreSQL driver to where is our database adn how to connect it 
+// Fail at once with a clear message, instead of a confusing driver error on the first query.
+if (!process.env.DATABASE_URL) throw new Error("DATABASE_URL is missing. Copy .env.example to .env and fill it in.");
+
+const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL }); //It tells the PostgreSQL driver to where is our database adn how to connect it 
 
 const globalForPrisma = globalThis as unknown as { prisma?: PrismaClient }; //globalThis is an object that survives hot reloads, so we store the client on it
 
