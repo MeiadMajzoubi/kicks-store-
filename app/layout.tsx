@@ -1,30 +1,12 @@
 import type { Metadata, Viewport } from "next";
-import localFont from "next/font/local";
 import "./globals.css";
+import { anton, geistSans } from "./fonts";
 import Navbar from "./components/Navbar";
 import AnnouncementBar from "./components/AnnouncementBar";
 import Footer from "./components/Footer";
 import SiteChrome from "./components/SiteChrome";
 import NightMode from "./components/dev/NightMode";
 import { getSearchProducts } from "@/lib/products";
-
-// The fonts live in app/fonts (Latin set, the same files Google Fonts serves), so the site never
-// depends on reaching Google: if it can't, pages fall back to Arial. Both are under the SIL Open Font
-// License; see app/fonts/*-OFL.txt.
-const geistSans = localFont({
-  src: "./fonts/Geist-latin.woff2",
-  variable: "--font-geist-sans",
-  weight: "100 900",
-  display: "swap",
-});
-
-// Heavy condensed face for big slogans (hero, 404): the sports-poster look.
-const anton = localFont({
-  src: "./fonts/Anton-latin.woff2",
-  variable: "--font-anton",
-  weight: "400",
-  display: "swap",
-});
 
 export const metadata: Metadata = {
   // Shared links need a full address for their image; set SITE_URL to the real one when the store goes live.
