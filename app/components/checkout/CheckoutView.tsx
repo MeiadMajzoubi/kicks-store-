@@ -141,6 +141,8 @@ export default function CheckoutView({ products }: { products: Product[] }) {
         setProblem(`A price in your bag just changed, so your total is now ${currency.format(result.total / 100)}. Check it, then pay again.`);
         // Reloads this page's prices, so the bag and the Pay button show the new total.
         router.refresh();
+      } else if (result.reason === "too-many") {
+        setProblem("Too many tries. Wait a minute, then press Pay again; you won’t be ordered twice.");
       } else {
         // No clear answer: the order may or may not have reached the store, so ask it.
         setChecking(true);
