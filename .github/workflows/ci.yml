@@ -1,0 +1,65 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# CI only reads the code; it can't change the repo.
+permissions:
+  contents: read
+
+# A newer push to the same branch cancels the older, now pointless, run.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    # A throwaway Postgres 17, like docker-compose.yml. It's deleted when the run ends.
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: kicks-store
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    # Test-only values, not secrets. localhost means the database tests really run (lib/test-database.ts).
+    env:
+      DATABASE_URL: postgresql://ci:ci@localhost:5432/kicks-store
+      BETTER_AUTH_SECRET: ci-only-secret-used-nowhere-else-0123456789
+      BETTER_AUTH_URL: http://localhost:3000
+
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v5
+
+      - name: Install Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install packages
+        run: npm ci
+
+      # The build reads products from the database, so it needs tables and the catalogue.
+      - name: Set up the database
+        run: |
+          npx prisma migrate deploy
+          npx prisma generate
+          npm run db:seed
+
+      - name: Lint, types, tests and build
+        run: npm run check
