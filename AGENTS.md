@@ -109,6 +109,8 @@ a pull request, the tests and the user's approval. Not sure if a change is small
 4. **Build on a separate branch**, named after the feature (e.g. `order-history`), never on `main`.
    Make the smallest change that does the job. No new components or features during polish work
    unless asked.
+   - One topic per branch and pull request. A problem that was already on `main` gets its own `fix/` branch.
+   - Related small changes can share one branch, one commit each. Keep the pull request small.
 5. **Test** with the checklist below.
 6. **Compare with the plan.** Go through the plan file line by line, tick what is done and say what is
    missing or different.
