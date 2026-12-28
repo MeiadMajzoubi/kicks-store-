@@ -87,21 +87,34 @@ npm run test:run                # unit tests, once (npm test keeps re-running on
 npm run build                   # production build
 ```
 
-## 4. Workflow (every task)
+## 4. Workflow (7 steps)
 
-1. **Understand.** Read the code you will touch and the relevant Next.js doc. Measure, don't guess.
-2. **Audit first, for any refactor, cleanup, performance change or backend work.** Write a short
-   plan, run the matching skills on it **before** writing code, and show the findings:
+Every new feature, and every change to orders, payment, accounts or the database, follows all 7 steps.
+Small changes (text, colour, a simple bug) skip only the plan file and step 6. They still need a branch,
+a pull request, the tests and the user's approval. Not sure if a change is small? Ask the user.
+
+1. **Idea.** The user describes it in chat. Read the code you will touch and the relevant Next.js doc.
+   Ask when something is unclear. Measure, don't guess.
+2. **Plan, audit, save.** Write a short plan and run the matching skills on it **before** writing code.
+   Any refactor, cleanup, performance change or backend work gets this audit too, even without a plan file:
    - structure: `audit-suite:audit-as-structural-eng`
    - backend, database, Server Actions: `audit-suite:audit-as-backend-eng`, `prisma-client-api`
    - React and Next.js performance: `vercel-react-best-practices`
    - UI: `DESIGN.md`, `audit-suite:audit-as-design-eng`, `web-design-guidelines`
-   Say which skills you used.
-3. **Build** the smallest change that does the job. No new components or features during polish
-   work unless asked.
-4. **Verify** with the checklist below.
-5. **Report** in short, plain English: what changed, what was checked, what could not be checked.
-   Then show the proposed commit message and wait.
+
+   Say which skills you used and show the findings. Save the audited plan in `docs/specs/<feature>.md`,
+   one page at most: goal, files that change, assumptions, and a task list with checkboxes.
+3. **The user approves the plan.** Always, in chat. Write no code before a clear yes. If the plan changes
+   later, update the file and ask again.
+4. **Build on a separate branch**, named after the feature (e.g. `order-history`), never on `main`.
+   Make the smallest change that does the job. No new components or features during polish work
+   unless asked.
+5. **Test** with the checklist below.
+6. **Compare with the plan.** Go through the plan file line by line, tick what is done and say what is
+   missing or different.
+7. **Finish.** Report in short, plain English: what changed, what was checked, what could not be checked.
+   Show the proposed commit message and wait. After the user approves: commit, push the branch and open
+   a pull request. The user merges it, only when CI is green.
 
 ## 5. Verification checklist (all must pass)
 
