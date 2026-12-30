@@ -120,7 +120,8 @@ a pull request, the tests and the user's approval. Not sure if a change is small
    missing or different.
 7. **Finish.** Report in short, plain English: what changed, what was checked, what could not be checked.
    Show the proposed commit message and wait. After the user approves: commit, push the branch and open
-   a pull request. The user merges it, only when CI is green.
+   a pull request. The user merges it, only when CI is green. If the user says "merge it", the agent merges
+   that one pull request, after checking that CI is green.
    - CI is red: never merge. Read the error, explain the cause in plain words, and fix it on the same branch
      after the user says yes. If the problem was already on `main`, use a separate `fix/` branch.
    - After the merge: delete the branch (GitHub and local), pull `main`, and check that CI on `main` is green.
